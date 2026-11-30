@@ -367,7 +367,7 @@ class BumpsOptimizer(GenxOptimizer):
             self.pool = multiprocessing.Pool(
                 processes=self.opt.parallel_processes,
                 initializer=parallel_init,
-                initargs=(numba_procs, custom_logging.mp_logger.queue),
+                initargs=(numba_procs, custom_logging.mp_logger.queue if custom_logging.mp_logger else None),
             )
             if use_cuda:
                 self.pool.apply_async(init_cuda)

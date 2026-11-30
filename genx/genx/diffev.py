@@ -399,9 +399,11 @@ class DiffEv(GenxOptimizer):
             self.reset()
             self.init_fitting(model_obj)
             self.stop = False
+            # set the flag before the worker starts, it may finish (and reset it)
+            # before this function returns
+            self.running = True
             # Start fitting in a new thread
             threading.Thread(target=self.optimize_thread, daemon=True).start()
-            self.running = True
             self.text_output("Starting the fit...")
             return True
         else:
@@ -437,9 +439,9 @@ class DiffEv(GenxOptimizer):
             self.init_fom_eval()
             n_dim_old = self.n_dim
             if self.n_dim == n_dim_old:
+                self.running = True
                 threading.Thread(target=self.optimize_thread, daemon=True).start()
                 self.text_output("Restarting the fit...")
-                self.running = True
                 return True
             else:
                 self.text_output("The number of parameters has changed" " restart the fit.")
@@ -771,11 +773,15 @@ class DiffEv(GenxOptimizer):
         else:
             numba_procs = None
         self.text_output("Starting a pool with %i workers ..." % (self.opt.parallel_processes,))
+        # The queue only forwards log records to the GUI/CLI log window. Library
+        # users never call custom_logging.setup_system(), so mp_logger is None
+        # there and the workers simply get no queue handler.
+        log_queue = custom_logging.mp_logger.queue if custom_logging.mp_logger else None
         pkl_str = pickle.dumps(self.model.pickable_copy())
         self.pool = processing.Pool(
             processes=self.opt.parallel_processes,
             initializer=parallel_init,
-            initargs=(pkl_str, numba_procs, False, overwrite_single, custom_logging.mp_logger.queue),
+            initargs=(pkl_str, numba_procs, False, overwrite_single, log_queue),
         )
         if use_cuda:
             self.pool.apply_async(init_cuda)
